@@ -91,6 +91,23 @@ class DeviceFlowRepositoryTest {
         assertTrue(result.exceptionOrNull() is AppError.Auth)
     }
 
+    @Test
+    fun incorrectClientIdSurfacesGitHubError() = runBlocking {
+        server.enqueue(
+            MockResponse().setResponseCode(401).setBody(
+                """{"error":"incorrect_client_credentials","error_description":"The client_id and/or client_secret passed are incorrect."}""",
+            ),
+        )
+
+        val result = repository.requestDeviceCode("codespace repo")
+
+        assertTrue(result.isFailure)
+        val error = result.exceptionOrNull()
+        assertTrue(error is AppError.Auth)
+        val message = (error as AppError.Auth).message
+        assertTrue(message, message.contains("incorrect"))
+    }
+
     private fun enqueueDeviceCode() {
         server.enqueue(
             json(
