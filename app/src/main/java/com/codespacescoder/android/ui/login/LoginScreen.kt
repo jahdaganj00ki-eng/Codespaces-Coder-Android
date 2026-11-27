@@ -1,5 +1,6 @@
 package com.codespacescoder.android.ui.login
 
+import android.content.Intent
 import android.net.Uri
 import androidx.browser.customtabs.CustomTabsIntent
 import androidx.compose.foundation.layout.Arrangement
@@ -79,8 +80,21 @@ fun LoginScreen(
                 Button(
                     onClick = {
                         val url = code.verificationUriComplete ?: code.verificationUri
-                        CustomTabsIntent.Builder().build()
-                            .launchUrl(context, Uri.parse(url))
+                        try {
+                            CustomTabsIntent.Builder().build()
+                                .launchUrl(context, Uri.parse(url))
+                        } catch (e: Exception) {
+                            try {
+                                val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url))
+                                context.startActivity(intent)
+                            } catch (e2: Exception) {
+                                android.widget.Toast.makeText(
+                                    context,
+                                    "Kein Browser verfügbar: $url",
+                                    android.widget.Toast.LENGTH_LONG,
+                                ).show()
+                            }
+                        }
                     },
                     modifier = Modifier.padding(top = 16.dp),
                 ) {

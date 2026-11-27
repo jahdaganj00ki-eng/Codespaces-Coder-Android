@@ -16,6 +16,7 @@ import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 
@@ -41,7 +42,9 @@ class LoginViewModelTest {
         viewModel.startLogin()
         advanceUntilIdle()
 
-        assertEquals(AppError.MissingScope, viewModel.state.value.error)
+        val error = viewModel.state.value.error
+        assertTrue(error is AppError.MissingScope)
+        assertTrue((error as AppError.MissingScope).message.contains("repo"))
         assertNull(tokenStore.saved)
     }
 

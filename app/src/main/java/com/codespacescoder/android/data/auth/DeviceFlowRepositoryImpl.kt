@@ -11,6 +11,11 @@ import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import retrofit2.HttpException
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -83,13 +88,18 @@ class DeviceFlowRepositoryImpl @Inject constructor(
 
     private fun requireClientId(): String =
         BuildConfig.GITHUB_CLIENT_ID.ifBlank {
-            throw AppError.Auth("GITHUB_CLIENT_ID ist nicht konfiguriert")
+            throw AppError.Auth(
+                "GITHUB_CLIENT_ID ist nicht konfiguriert. Bitte eine echte OAuth-App-Client-ID " +
+                    "in local.properties (bzw. als CI-Secret) hinterlegen und die App neu bauen.",
+            )
         }
 
     private companion object {
         const val GRANT_TYPE = "urn:ietf:params:oauth:grant-type:device_code"
     }
 }
+
+private val DEVICE_FLOW_JSON = Json { ignoreUnknownKeys = true }
 
 private fun <T> Result<T>.mapFailure(): Result<T> = when (val e = exceptionOrNull()) {
     is AppError -> Result.failure(e)
@@ -99,6 +109,24 @@ private fun <T> Result<T>.mapFailure(): Result<T> = when (val e = exceptionOrNul
 
 private fun Throwable.mapFailure(): AppError = when (this) {
     is AppError -> this
+    is HttpException -> mapHttpError(this)
     is java.io.IOException -> AppError.Network
     else -> AppError.Unknown
+}
+
+private fun mapHttpError(error: HttpException): AppError {
+    val body = runCatching { error.response()?.errorBody()?.string() }.getOrNull()
+    val description = parseErrorDescription(body)
+    return AppError.Auth(
+        description ?: "GitHub-Autorisierung fehlgeschlagen (HTTP ${error.code()})",
+    )
+}
+
+private fun parseErrorDescription(body: String?): String? {
+    if (body.isNullOrBlank()) return null
+    return runCatching {
+        val element = DEVICE_FLOW_JSON.parseToJsonElement(body).jsonObject
+        element["error_description"]?.jsonPrimitive?.contentOrNull
+            ?: element["error"]?.jsonPrimitive?.contentOrNull
+    }.getOrNull()
 }

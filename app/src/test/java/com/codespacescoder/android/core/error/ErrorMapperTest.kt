@@ -39,7 +39,7 @@ class ErrorMapperTest {
 
     @Test
     fun appErrorIsPreserved() {
-        val error = AppError.MissingScope
+        val error = AppError.MissingScope()
         assertEquals(error, error.toAppError())
     }
 

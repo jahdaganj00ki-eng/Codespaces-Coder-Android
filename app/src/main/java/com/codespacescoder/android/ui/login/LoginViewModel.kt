@@ -66,11 +66,25 @@ class LoginViewModel @Inject constructor(
     private suspend fun handleToken(token: OAuthToken) {
         val scopes = token.scope.orEmpty().split(' ').filter { it.isNotBlank() }
         if (!scopes.contains(SCOPE_CODESPACE) || !scopes.contains(SCOPE_REPO)) {
-            _state.update { it.copy(error = AppError.MissingScope) }
+            val granted = token.scope?.ifBlank { "keine" } ?: "keine"
+            _state.update {
+                it.copy(
+                    error = AppError.MissingScope(
+                        "Fehlende Berechtigung: erhaltene Scopes „$granted“, " +
+                            "benötigt werden codespace und repo.",
+                    ),
+                )
+            }
             return
         }
-        tokenStore.save(token.accessToken)
-        _events.emit(LoginEvent.LoggedIn)
+        runCatching { tokenStore.save(token.accessToken) }.fold(
+            onSuccess = { _events.emit(LoginEvent.LoggedIn) },
+            onFailure = {
+                _state.update {
+                    it.copy(error = AppError.Auth("Token konnte nicht gespeichert werden"))
+                }
+            },
+        )
     }
 
     private fun Throwable.toAppError(): AppError = this as? AppError ?: AppError.Unknown
