@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+html, body { margin: 0; height: 100%; font-family: monospace; }
+#bar { height: 40px; background: #1b5e20; color: #fff; display: flex; align-items: center; padding: 0 8px; gap: 8px; }
+#path { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; }
+#save { background: #fff; color: #1b5e20; border: none; padding: 6px 14px; border-radius: 4px; font-weight: bold; }
+#ed { width: 100%; height: calc(100% - 40px); box-sizing: border-box; border: none; padding: 8px; font-size: 14px; resize: none; }
+</style>
+</head>
+<body>
+<div id="bar"><span id="path"></span><button id="save">Speichern</button></div>
+<textarea id="ed" spellcheck="false"></textarea>
+<script>
+var currentPath = "";
+function loadFile(path, content) {
+  currentPath = path;
+  document.getElementById('path').textContent = path;
+  document.getElementById('ed').value = content;
+}
+function doSave() {
+  if (window.AndroidBridge && currentPath) {
+    window.AndroidBridge.onSave(currentPath, document.getElementById('ed').value);
+  }
+}
+document.getElementById('save').addEventListener('click', doSave);
+document.addEventListener('keydown', function (e) {
+  if ((e.ctrlKey || e.metaKey) && e.key === 's') {
+    e.preventDefault();
+    doSave();
+  }
+});
+window.loadFile = loadFile;
+</script>
+</body>
+</html>
